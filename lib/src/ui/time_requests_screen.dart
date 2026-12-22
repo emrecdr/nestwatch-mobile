@@ -22,6 +22,20 @@ import 'relative_time.dart';
 /// of `M24`.
 const String laterBedtimeLabel = 'Later bedtime tonight';
 
+/// What an approval gives, said before the parent gives it.
+///
+/// When an app reaches its own limit, nestwatch's warning sends the child to the ask page.
+/// Approving the request that comes back adds the minutes to the whole PC's day, and the
+/// app still closes at its own limit — so a parent who approves it *for that app* sees it
+/// work here and fail there.
+///
+/// The first sentence is the dashboard's own (`approveAddsPcTime` in nestwatch's
+/// `assets/app.js`). The second is not: theirs says the control is "under it in today's
+/// screen time", and this app has no such control, so this says where it is.
+const String approveAddsPcTime =
+    'Approving adds the minutes to the whole PC, not to one app. To give one app or '
+    'group more time, use "More today" on that PC\'s dashboard.';
+
 /// How much later, offered as choices rather than typed.
 ///
 /// The endpoint validates against `timereq::MAX_REQUEST_MINUTES` (240) and `limits.json`
@@ -293,9 +307,17 @@ class _TimeRequestsScreenState extends State<TimeRequestsScreen>
           : ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
-              itemCount: requests.length,
+              // One more than the requests: the sentence comes first, where it is read
+              // before the first Approve, and scrolls away with the list so it does not
+              // hold space on a small phone.
+              itemCount: requests.length + 1,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, i) => _card(context, requests[i]),
+              itemBuilder: (context, i) => i == 0
+                  ? Text(
+                      approveAddsPcTime,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    )
+                  : _card(context, requests[i - 1]),
             ),
     );
   }

@@ -173,9 +173,20 @@ Nothing has been released yet, so everything is still under `[Unreleased]`. See
 
 ### Changed
 
-- **Tested against nestwatch 0.12.1, and the renewal threshold comes from `limits.json`.**
-  The golden files are that release's, and `limits.json` now publishes `renew_warn_days`:
-  `models_golden_test.dart` holds this app's renewal warning to it, and
+- **The Requests tab says what approving gives.** From nestwatch 0.14.0 an app's own limit
+  warns the child before it closes the app, and that warning ends with the link to the ask
+  page. Approving the request it leads to adds the minutes to the whole PC's day, not to
+  that app, which still closes at its own limit. The dashboard says so under its requests;
+  the phone said nothing. The sentence now stands above the first request, and names the
+  dashboard's *More today* as the control that does give one app or group more. It is not
+  shown when nothing is waiting.
+- **Tested against nestwatch 0.14.1.** `testedAgainst` moved from 0.12.1 because the 0.14.1
+  tag produces every file in `test/golden/`, which `tool/check_golden.sh` reads out of that
+  tag. No golden file changed. One addition is outside what they can show: since 0.13.0 an
+  app or group row carries `extra_mins` on a day its limit was raised, and only then. This
+  app does not read it, and the row's `limit_mins` already includes the raise.
+- **The renewal threshold comes from `limits.json`**, published there as `renew_warn_days`
+  since nestwatch 0.12.1. `models_golden_test.dart` holds this app's renewal warning to it, and
   `tool/check_golden.sh` no longer reads nestwatch's `src/cert.rs` with a `sed` to check it.
   The line naming a routine in force on the usage tab gained its first test, both ways.
 - **The minimum iOS is 15.0, up from 14.0.** Flutter 3.47 lifts the SDK's own floor from 13
