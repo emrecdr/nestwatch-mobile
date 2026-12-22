@@ -338,6 +338,12 @@ message in this app that exists to correct a false belief — and as a second no
 when the answer came from a lock screen, where the app used to say nothing at all on
 success.
 
+**An approval is for the whole PC, never for one app.** The warning for an app's own limit
+ends with the link to the ask page, but approving what comes back adds minutes to the PC's
+day and the app still closes at its own limit. The Requests tab says so above the first
+request, before the button is pressed. The control that does raise one app, *More today*, is
+on the dashboard and not here. The notification's own Approve does not carry the sentence.
+
 **`used_mins: 0` is ambiguous.** It means both "nobody used the PC" and "nothing was
 watching". `enforcer_age_secs` and `focus_missing` are the only things that separate them,
 and both carry a comment in `rules.rs` saying so — "rendering silence as zero is the failure

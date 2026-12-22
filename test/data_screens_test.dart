@@ -26,6 +26,9 @@
 /// every case here also names something the screen must actually put on the screen, and
 /// the two `usage-today` captures are asserted *against each other*: the refusals section
 /// is present on the day there were refusals and absent on the day there were none.
+///
+/// The requests tab is here for the same captures. `later_bedtime_test.dart` drives what
+/// happens after its buttons are pressed; this reads what a parent sees before that.
 library;
 
 import 'dart:convert';
@@ -37,6 +40,7 @@ import 'package:nestwatch_mobile/src/api/nestwatch_api.dart';
 import 'package:nestwatch_mobile/src/pinning/pinned_http_overrides.dart';
 import 'package:nestwatch_mobile/src/ui/refusal_lines.dart';
 import 'package:nestwatch_mobile/src/ui/time_codes_screen.dart';
+import 'package:nestwatch_mobile/src/ui/time_requests_screen.dart';
 import 'package:nestwatch_mobile/src/ui/usage_screen.dart';
 
 import 'support/certs.dart';
@@ -61,6 +65,7 @@ void main() {
     bodies = {
       '/api/usage/today': _golden('usage-today.json'),
       '/api/time-codes': _golden('time-codes.json'),
+      '/api/time-requests': _golden('time-requests.json'),
     };
 
     final context = SecurityContext()
@@ -108,6 +113,8 @@ void main() {
       UsageScreen(client: client, visible: true, onFailure: (_) {});
   Widget codes() =>
       TimeCodesScreen(client: client, visible: true, onFailure: (_) {});
+  Widget requests() =>
+      TimeRequestsScreen(client: client, visible: true, onFailure: (_) {});
 
   group('the usage tab draws a real day', () {
     for (final size in _sizes.entries) {
@@ -333,6 +340,50 @@ void main() {
           findsWidgets,
           reason: 'the minting half stands alone when there is nothing to list',
         );
+      });
+    });
+  });
+
+  group('the requests tab says what an approval gives', () {
+    // An app's own warning sends the child to the ask page, and the request that comes
+    // back adds minutes to the whole PC's day. The app still closes at its own limit, so
+    // a parent who approves it for that app has to be told before they press the button.
+    for (final size in _sizes.entries) {
+      testWidgets('once, above the first Approve, on a ${size.key}', (
+        tester,
+      ) async {
+        await tester.runAsync(() async {
+          await show(tester, requests(), size.value);
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('Approve'), findsWidgets);
+
+          final sentence = find.textContaining(
+            'to the whole PC, not to one app',
+          );
+          expect(
+            sentence,
+            findsOneWidget,
+            reason:
+                'it is about every request, so it is said once, not per card',
+          );
+          expect(
+            tester.getBottomLeft(sentence).dy,
+            lessThan(tester.getTopLeft(find.text('Approve').first).dy),
+            reason:
+                'below the cards it can be off screen when the parent decides',
+          );
+        });
+      });
+    }
+
+    testWidgets('and not when there is nothing to approve', (tester) async {
+      bodies['/api/time-requests'] = _golden('time-requests-empty.json');
+      await tester.runAsync(() async {
+        await show(tester, requests(), _sizes.values.first);
+
+        expect(find.text('Nothing waiting.'), findsOneWidget);
+        expect(find.textContaining('whole PC'), findsNothing);
       });
     });
   });

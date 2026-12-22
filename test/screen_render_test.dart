@@ -262,13 +262,14 @@ void main() {
           'built by PolledScreen against a live client; drawn against the vendored '
           'captures by data_screens_test.dart instead',
       'time_requests_screen.dart':
-          'built by PolledScreen against a live client; pumped directly against a '
-          'real TLS stub by later_bedtime_test.dart instead',
+          'built by PolledScreen against a live client; drawn against the vendored '
+          'captures by data_screens_test.dart, and driven through an approve by '
+          'later_bedtime_test.dart instead',
       'polled_screen.dart':
           'abstract, so never constructed directly and invisible to the check below. '
           'Its three subclasses are all pumped — usage and time codes by '
-          'data_screens_test.dart, time requests by later_bedtime_test.dart — so its '
-          'initState, Poller and load switch do run',
+          'data_screens_test.dart, time requests by that and later_bedtime_test.dart — '
+          'so its initState, Poller and load switch do run',
       'notifications_sheet.dart':
           'needs a permission authority backed by a platform channel',
       'scan_screen.dart': 'needs the camera platform channel (mobile_scanner)',
