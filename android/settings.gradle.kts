@@ -19,7 +19,11 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "9.0.1" apply false
+    // flutter_local_notifications 23 builds with this version and asks an app for at least
+    // the same: it brings in androidx.core 1.19, whose AAR metadata refuses anything below
+    // 9.1.0 at :app:checkReleaseAarMetadata. It needs Gradle 9.3.1 or newer, so
+    // gradle-wrapper.properties moves with it.
+    id("com.android.application") version "9.1.1" apply false
     id("org.jetbrains.kotlin.android") version "2.3.20" apply false
 }
 
