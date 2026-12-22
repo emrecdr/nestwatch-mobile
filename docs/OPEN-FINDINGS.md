@@ -602,7 +602,7 @@ that raises local-network privacy, which `M15` records as unproven on hardware a
 | iOS deployment | **15.0** | 15.0 floor | **Done 2026-09-06**, and 3.47 raised the floor from 13 to 15 — the early move paid |
 | UIScene lifecycle | adopted | mandated | `ios/Runner/SceneDelegate.swift` exists; Xcode 27 builds that have not adopted it fail to launch |
 | Play target API | 36 | 36 | compliant — `flutter.targetSdkVersion` is 36 |
-| AGP / Kotlin / Gradle | 9.0.1 / 2.3.20 / 9.1.0 | see below | **exactly at 3.47.3's no-warning floor**, not below it |
+| AGP / Kotlin / Gradle | ~~9.0.1~~ **9.1.1** / 2.3.20 / ~~9.1.0~~ **9.3.1** | see below | **Raised 2026-12-22**, because a dependency asked for it |
 | Material in the SDK | in-SDK imports, 20 files | standalone 1.0 packages | the only row left, and the only one with a date |
 
 **The upgrade cost nothing, which is worth recording rather than being pleased about.** No
@@ -622,14 +622,20 @@ bound of awareness** — `maxKnownAgpVersionWithFullKotlinSupport` and
 
 | | warn below | error below | here |
 |---|---|---|---|
-| AGP | 9.0.1 | 8.11.1 | **9.0.1** |
+| AGP | 9.0.1 | 8.11.1 | 9.1.1 |
 | Kotlin | 2.3.20 | 2.2.20 | **2.3.20** |
-| Gradle | 9.1.0 | 8.14.0 | **9.1.0** |
+| Gradle | 9.1.0 | 8.14.0 | 9.3.1 |
 | Java | 17 | 17 | 17 in CI |
 | minSdk | 24 | 23 | 24 (`flutter.minSdkVersion`) |
 
-Three rows sit exactly on the warn threshold and the check is `<`, so nothing warns. There is
-no Android work here, and raising those numbers would be change for its own sake.
+Kotlin sits exactly on the warn threshold and the check is `<`, so nothing warns.
+
+**AGP and Gradle sat there too until 2026-12-22, and this entry said raising them would be
+change for its own sake.** That was right while nothing asked. `flutter_local_notifications`
+23 asks: it brings in `androidx.core` 1.19, whose AAR metadata refuses an AGP below 9.1.0, so
+the release build stopped at `:app:checkReleaseAarMetadata`. AGP 9.1.1 is the version that
+plugin builds with, and AGP 9.1 needs Gradle 9.3.1, so the two moved together. Kotlin stayed,
+because nothing asked for it.
 
 *"Analyzer warnings across twenty-odd files the day the pin crosses November's release."* The
 date is right and the mechanism is right; what was nearly got wrong is **which** release. A

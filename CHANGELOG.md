@@ -185,6 +185,15 @@ Nothing has been released yet, so everything is still under `[Unreleased]`. See
   tag. No golden file changed. One addition is outside what they can show: since 0.13.0 an
   app or group row carries `extra_mins` on a day its limit was raised, and only then. This
   app does not read it, and the row's `limit_mins` already includes the raise.
+- **`flutter_local_notifications` 23 and `mobile_scanner` 7.5.1, on Android Gradle plugin
+  9.1.1 and Gradle 9.3.1.** No Dart in this app changed: 23 only adds options it does not use.
+  What 23 does change is the build, because it brings in `androidx.core` 1.19, which refuses
+  an older Android Gradle plugin, and that plugin needs the newer Gradle.
+  <br>On Android 14 and later, a notification that opens the app no longer lends it the right
+  to start screens from the background. *Approve* and *Deny* are not affected: they are
+  broadcasts, handled without opening anything. The scanner update fixes crashes on Android
+  when the camera is started, or stopped right after it was started, and a scan that could
+  stall for good while the preview kept running. Neither package's permissions changed.
 - **The renewal threshold comes from `limits.json`**, published there as `renew_warn_days`
   since nestwatch 0.12.1. `models_golden_test.dart` holds this app's renewal warning to it, and
   `tool/check_golden.sh` no longer reads nestwatch's `src/cert.rs` with a `sed` to check it.
