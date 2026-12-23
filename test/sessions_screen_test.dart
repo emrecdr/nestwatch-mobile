@@ -32,6 +32,7 @@ import 'package:nestwatch_mobile/src/pinning/pinned_http_overrides.dart';
 import 'package:nestwatch_mobile/src/ui/sessions_screen.dart';
 
 import 'support/certs.dart';
+import 'support/pump_until.dart';
 
 /// One row, exactly as v0.7.0 sent it.
 Map<String, Object?> _row({
@@ -159,6 +160,9 @@ void main() {
             ..statusCode = 200
             ..write(jsonEncode(rows));
         } else if (request.uri.path.endsWith('/revoke')) {
+          // Gone from the next list either way: signed out now, or already.
+          final handle = request.uri.pathSegments[2];
+          rows.removeWhere((row) => row['handle'] == handle);
           if (revokeMissing) {
             response
               ..statusCode = HttpStatus.notFound
@@ -193,12 +197,16 @@ void main() {
       home: SessionsScreen(client: client, onSessionEnded: () => ended++),
     );
 
-    Future<void> settle(WidgetTester tester) async {
-      await tester.pump();
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump();
-    }
+    /// Until the list has been read again and no longer shows [device].
+    ///
+    /// Every sign-out ends in that second read. A test that stops before it closes the
+    /// client around the read, which fails after the test has ended.
+    Future<void> pumpUntilDropped(WidgetTester tester, String device) =>
+        pumpUntil(
+          tester,
+          'the list to be read again without $device',
+          () => find.textContaining(device).evaluate().isEmpty,
+        );
 
     testWidgets('both devices are listed, and this one is named', (
       tester,
@@ -206,7 +214,7 @@ void main() {
       ended = 0;
       await tester.runAsync(() async {
         await tester.pumpWidget(subject());
-        await settle(tester);
+        await pumpUntilLoaded(tester);
 
         expect(find.textContaining('nestwatch-mobile/0.1.0'), findsOneWidget);
         expect(find.textContaining('Chrome/141.0'), findsOneWidget);
@@ -226,15 +234,15 @@ void main() {
       ended = 0;
       await tester.runAsync(() async {
         await tester.pumpWidget(subject());
-        await settle(tester);
+        await pumpUntilLoaded(tester);
         seen.clear();
 
         await tester.tap(find.text('Sign out').last);
-        await settle(tester);
+        await finishAnimations(tester);
         expect(find.text('Sign that device out?'), findsOneWidget);
 
         await tester.tap(find.text('Cancel'));
-        await settle(tester);
+        await pumpAQuietMoment(tester);
 
         expect(seen, isEmpty);
       });
@@ -244,13 +252,13 @@ void main() {
       ended = 0;
       await tester.runAsync(() async {
         await tester.pumpWidget(subject());
-        await settle(tester);
+        await pumpUntilLoaded(tester);
         seen.clear();
 
         await tester.tap(find.text('Sign out').last);
-        await settle(tester);
+        await finishAnimations(tester);
         await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
-        await settle(tester);
+        await pumpUntilDropped(tester, 'Chrome/141.0');
 
         expect(seen, contains('POST /api/sessions/2306c57d1bac/revoke'));
         expect(
@@ -271,14 +279,16 @@ void main() {
       revokeMissing = true;
       await tester.runAsync(() async {
         await tester.pumpWidget(subject());
-        await settle(tester);
+        await pumpUntilLoaded(tester);
 
         await tester.tap(find.text('Sign out').last);
-        await settle(tester);
+        await finishAnimations(tester);
         await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
-        await settle(tester);
+        await pumpUntilAnswered(tester);
 
+        // Before the second read: the snack bar leaves on a real timer.
         expect(find.textContaining('already signed out'), findsOneWidget);
+        await pumpUntilDropped(tester, 'Chrome/141.0');
         expect(ended, 0);
       });
     });
@@ -293,17 +303,18 @@ void main() {
       revokeWasCurrent = true;
       await tester.runAsync(() async {
         await tester.pumpWidget(subject());
-        await settle(tester);
+        await pumpUntilLoaded(tester);
 
         await tester.tap(find.text('Sign out').first);
-        await settle(tester);
+        await finishAnimations(tester);
         expect(
           find.text('Sign this phone out?'),
           findsOneWidget,
           reason: 'the wording has to say the consequence lands here',
         );
         await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
-        await settle(tester);
+        await pumpUntil(tester, 'the session to end', () => ended > 0);
+        await pumpUntilDropped(tester, 'This phone');
 
         expect(
           ended,

@@ -364,6 +364,13 @@ Nothing has been released yet, so everything is still under `[Unreleased]`. See
 
 ### Tooling
 
+- **The screen tests wait for a reply, not for a length of time.** Five files paused for a
+  fixed fraction of a second before looking at the screen, and on a busy machine the reply
+  came later: a different handful failed each run, with nothing wrong in the app.
+  `test/support/pump_until.dart` waits for the answer itself, and for the second read of a
+  list after an action. Measured with every reply held back 1.5 s, all of them pass; the
+  fixed pauses already failed at 0.4 s. One fixed pause is left, for "nothing was sent",
+  which has no moment to wait for.
 - Continuous integration (`.github/workflows/ci.yml`): analyze, format, tests, both platform
   builds, the dependency audit, the version check, and the mutation audit.
 - The contract job checks out `emrecdr/nestwatch` and runs `tool/check_golden.sh` against it

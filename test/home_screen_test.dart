@@ -67,6 +67,7 @@ import 'package:nestwatch_mobile/src/pinning/pinned_http_overrides.dart';
 import 'package:nestwatch_mobile/src/ui/home_screen.dart';
 
 import 'support/certs.dart';
+import 'support/pump_until.dart';
 
 const _sizes = <String, Size>{
   'small phone (320x568)': Size(320, 568),
@@ -75,10 +76,29 @@ const _sizes = <String, Size>{
 
 String _golden(String name) => File('test/golden/$name').readAsStringSync();
 
+/// Says when this side has finished with the event stream.
+///
+/// The server's side finishes first, so waiting on that would leave a gap in which the
+/// refusal is sent and not yet read.
+class _WatchedClient extends NestwatchClient {
+  _WatchedClient(super.authority);
+
+  bool eventsEnded = false;
+
+  @override
+  Stream<String> events() async* {
+    try {
+      yield* super.events();
+    } finally {
+      eventsEnded = true;
+    }
+  }
+}
+
 void main() {
   const dir = fixtureDir;
   late HttpServer server;
-  late NestwatchClient client;
+  late _WatchedClient client;
   late PairingController controller;
   late ServerIdentity identity;
 
@@ -116,7 +136,7 @@ void main() {
     HttpOverrides.global = PinnedHttpOverrides(
       pin: fingerprintOf('$dir/server.cert.pem'),
     );
-    client = NestwatchClient('127.0.0.1:${server.port}');
+    client = _WatchedClient('127.0.0.1:${server.port}');
     identity = ServerIdentity(
       host: '127.0.0.1',
       port: server.port,
@@ -163,9 +183,14 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(subject(version));
-    await tester.pump();
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-    await tester.pump();
+    await pumpUntilLoaded(tester);
+    // And the refusal of the event stream, or `tearDown` closes the client around a read
+    // that is still in flight — the failure the header of this file describes.
+    await pumpUntil(
+      tester,
+      'the event stream to be refused',
+      () => client.eventsEnded,
+    );
   }
 
   group('the frame builds, with all four tabs constructed', () {

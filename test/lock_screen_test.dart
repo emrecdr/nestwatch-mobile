@@ -31,6 +31,7 @@ import 'package:nestwatch_mobile/src/pinning/pinned_http_overrides.dart';
 import 'package:nestwatch_mobile/src/ui/screenshot_screen.dart';
 
 import 'support/certs.dart';
+import 'support/pump_until.dart';
 
 void main() {
   const dir = fixtureDir;
@@ -82,15 +83,6 @@ void main() {
     ),
   );
 
-  /// Let the real socket finish, then rebuild. A fixed pause rather than a poll because
-  /// the server is in this process on loopback and answers immediately; if this ever goes
-  /// flaky the honest fix is to wait on the request rather than to lengthen the sleep.
-  Future<void> settle(WidgetTester tester) async {
-    await tester.pump();
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-    await tester.pump();
-  }
-
   testWidgets('the control is there, and asks before it acts', (tester) async {
     await tester.runAsync(() async {
       await tester.pumpWidget(subject());
@@ -126,7 +118,7 @@ void main() {
       await tester.tap(find.text('Lock this screen'));
       await tester.pump();
       await tester.tap(find.text('Cancel'));
-      await settle(tester);
+      await pumpAQuietMoment(tester);
 
       expect(find.text('Lock this screen?'), findsNothing);
       expect(seen, isEmpty);
@@ -143,7 +135,7 @@ void main() {
       // The dialog's confirm button, not the outlined control behind it — they read
       // differently on purpose so this finder cannot pick the wrong one.
       await tester.tap(find.widgetWithText(FilledButton, 'Lock screen'));
-      await settle(tester);
+      await pumpUntilAnswered(tester);
 
       expect(seen, ['POST /api/lock']);
     });
@@ -159,7 +151,7 @@ void main() {
       await tester.tap(find.text('Lock this screen'));
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Lock screen'));
-      await settle(tester);
+      await pumpUntilAnswered(tester);
 
       expect(
         find.textContaining('their own password'),
