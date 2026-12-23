@@ -44,6 +44,7 @@ import 'package:nestwatch_mobile/src/ui/time_requests_screen.dart';
 import 'package:nestwatch_mobile/src/ui/usage_screen.dart';
 
 import 'support/certs.dart';
+import 'support/pump_until.dart';
 
 /// Small first: the dense screen overflows on the small one or nowhere.
 const _sizes = <String, Size>{
@@ -94,19 +95,13 @@ void main() {
     await server.close(force: true);
   });
 
-  /// Pump [screen] at [size] and let the real socket finish.
-  ///
-  /// A fixed pause rather than a poll, for the reason `lock_screen_test.dart` gives: the
-  /// server is in this process on loopback and answers immediately, and if this ever goes
-  /// flaky the honest fix is to wait on the request rather than to lengthen the sleep.
+  /// Pump [screen] at [size] and wait for its first answer.
   Future<void> show(WidgetTester tester, Widget screen, Size size) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: screen)));
-    await tester.pump();
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-    await tester.pump();
+    await pumpUntilLoaded(tester);
   }
 
   Widget usage() =>

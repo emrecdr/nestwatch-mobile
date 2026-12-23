@@ -30,6 +30,7 @@ import 'package:nestwatch_mobile/src/pinning/pinned_http_overrides.dart';
 import 'package:nestwatch_mobile/src/ui/time_requests_screen.dart';
 
 import 'support/certs.dart';
+import 'support/pump_until.dart';
 
 /// Copied off the wire, not composed: a dev nestwatch was installed on a throwaway port
 /// on 2026-09-02, a curfew window covering the current time was set through
@@ -118,9 +119,13 @@ void main() {
     /// this app is allowed to offer the control at all.
     String? budgetNote;
 
+    /// Whether the request has been approved, which takes it off the list.
+    var approved = false;
+
     setUp(() async {
       seen.clear();
       budgetNote = null;
+      approved = false;
       final context = SecurityContext()
         ..useCertificateChain('$dir/server.cert.pem')
         ..usePrivateKey('$dir/server.key.pem');
@@ -135,10 +140,13 @@ void main() {
         switch (request.uri.path) {
           case '/api/time-requests':
             response.write(
-              '[{"id":"r1","ts":"2026-09-06T20:00:00Z","minutes":30,'
-              '"reason":"one more level"}]',
+              approved
+                  ? '[]'
+                  : '[{"id":"r1","ts":"2026-09-06T20:00:00Z","minutes":30,'
+                        '"reason":"one more level"}]',
             );
           case '/api/time-requests/r1/approve':
+            approved = true;
             response.write(
               '{"ok":true,"minutes":30,"curfew_note":'
               '${_json(capturedCurfewNote)}}',
@@ -176,30 +184,34 @@ void main() {
       ),
     );
 
-    /// Let the real socket finish **and** any animation run to its end.
+    /// Until the approve is answered **and** the list has been read again after it.
     ///
-    /// Both halves are needed and they are not the same thing. The request goes over an
-    /// actual TLS connection, which only moves in real time — hence the `delayed`. The
-    /// modal sheet moves on Flutter's *fake* clock, which `pump()` with no argument does
-    /// not advance at all, so without the second pump its buttons are still off-screen and
-    /// mid-transition when the next `tap` looks for them. `pumpAndSettle` would do it and
-    /// throws inside `runAsync`, which is why this is written out.
+    /// The snack bar comes between the two. A test that stops there closes the client
+    /// around the second read, which fails after the test has ended.
+    Future<void> pumpUntilApproved(WidgetTester tester) => pumpUntil(
+      tester,
+      'the list to be read again after the approve',
+      () => find.text('Nothing waiting.').evaluate().isNotEmpty,
+    );
+
+    /// Until that PC has answered the extension and the screen has taken it in.
     ///
-    /// 500ms is comfortably past Material's bottom-sheet duration; the assertion that the
-    /// sheet is really there is the `tap` that follows, which fails loudly if it is not.
-    Future<void> settle(WidgetTester tester) async {
-      await tester.pump();
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump();
-    }
+    /// Not `pumpUntilAnswered`: the approve before it already left a snack bar up. The
+    /// button reads `Moving…` for as long as the request is out.
+    Future<void> pumpUntilExtended(WidgetTester tester) => pumpUntil(
+      tester,
+      'the later bedtime to be answered',
+      () =>
+          seen.contains('POST /api/curfew/extend') &&
+          find.text('Moving…').evaluate().isEmpty,
+    );
 
     testWidgets('the control appears with the note, and not before', (
       tester,
     ) async {
       await tester.runAsync(() async {
         await tester.pumpWidget(subject());
-        await settle(tester);
+        await pumpUntilLoaded(tester);
 
         expect(find.text('30 more minutes'), findsOneWidget);
         expect(
@@ -211,7 +223,7 @@ void main() {
         );
 
         await tester.tap(find.text('Approve'));
-        await settle(tester);
+        await pumpUntilApproved(tester);
 
         expect(find.textContaining('Bedtime is in force now'), findsOneWidget);
         expect(find.text(laterBedtimeLabel), findsOneWidget);
@@ -221,14 +233,14 @@ void main() {
     testWidgets('choosing an extension reaches the endpoint', (tester) async {
       await tester.runAsync(() async {
         await tester.pumpWidget(subject());
-        await settle(tester);
+        await pumpUntilLoaded(tester);
         await tester.tap(find.text('Approve'));
-        await settle(tester);
+        await pumpUntilApproved(tester);
 
         await tester.tap(find.text(laterBedtimeLabel));
-        await settle(tester);
+        await finishAnimations(tester);
         await tester.tap(find.text('30 min'));
-        await settle(tester);
+        await pumpUntilExtended(tester);
 
         expect(seen, contains('POST /api/curfew/extend'));
       });
@@ -246,13 +258,13 @@ void main() {
 
       await tester.runAsync(() async {
         await tester.pumpWidget(subject());
-        await settle(tester);
+        await pumpUntilLoaded(tester);
         await tester.tap(find.text('Approve'));
-        await settle(tester);
+        await pumpUntilApproved(tester);
         await tester.tap(find.text(laterBedtimeLabel));
-        await settle(tester);
+        await finishAnimations(tester);
         await tester.tap(find.text('30 min'));
-        await settle(tester);
+        await pumpUntilExtended(tester);
 
         expect(
           find.textContaining('Bedtime is in force now'),
@@ -275,13 +287,13 @@ void main() {
       // confirmation beside it.
       await tester.runAsync(() async {
         await tester.pumpWidget(subject());
-        await settle(tester);
+        await pumpUntilLoaded(tester);
         await tester.tap(find.text('Approve'));
-        await settle(tester);
+        await pumpUntilApproved(tester);
         await tester.tap(find.text(laterBedtimeLabel));
-        await settle(tester);
+        await finishAnimations(tester);
         await tester.tap(find.text('30 min'));
-        await settle(tester);
+        await pumpUntilExtended(tester);
 
         expect(find.textContaining('Bedtime is in force now'), findsNothing);
 
