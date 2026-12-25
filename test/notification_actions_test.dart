@@ -93,7 +93,7 @@ void main() {
   });
 
   group('a grant that bedtime will swallow is not silence', () {
-    // The whole risk of moving approval to a lock screen is a grant that looks like it
+    // The whole risk of approving from a notification is a grant that looks like it
     // worked and did not. `curfew_note` is nestwatch answering exactly that question, and
     // it arrived on every approve while this app returned a bare bool and dropped the
     // body — so the one surface that most needed the caveat was the one furthest from it.
@@ -223,10 +223,39 @@ void main() {
         expect(result.outcome, ActionOutcome.failed);
         final said = actionFailureMessage(result.outcome);
         expect(said, isNotNull);
-        expect(said, contains('nothing changed on that PC'));
+        expect(said, contains('cannot reach it'));
         expect(client.closed, isTrue);
       },
     );
+
+    test('and claims no more than this phone knows', () async {
+      // When only the reply is lost, that PC has already given the minutes. "Nothing
+      // changed" would then be false, in the one message meant to correct a false belief.
+      final report = answerReport(
+        const ActionResult.plain(ActionOutcome.failed),
+      )!;
+      expect(report.title, isNot(contains('did not go through')));
+      expect(report.message, isNot(contains('nothing changed')));
+      expect(report.message, contains('may not have counted'));
+    });
+
+    test('a session that cannot be opened is a failure like any other', () async {
+      // The key store can refuse a read. The notification is gone by then, so an error
+      // that escapes here is an answer lost without a word.
+      final seen = InMemorySeenRequestStore()..save({'req-8'});
+      final result = await performAction(
+        actionId: denyActionId,
+        requestId: 'req-8',
+        open: () async => throw StateError('the key store said no'),
+        seen: seen,
+      );
+      expect(result.outcome, ActionOutcome.failed);
+      expect(
+        await seen.load(),
+        isEmpty,
+        reason: 'so the next check asks again',
+      );
+    });
 
     test('a lapsed session complains, and names the fix', () async {
       final result = await performAction(
@@ -240,7 +269,7 @@ void main() {
   });
 
   test('already resolved is silence, not a complaint', () async {
-    // Two taps on a lock screen are easier than two taps on a button, and the request is
+    // Another phone or the browser may have answered first, and the request is
     // resolved either way — which is what the parent wanted. Explaining a race they never
     // saw would be noise.
     // The real client returns false here; it does not throw. Getting this wrong in the

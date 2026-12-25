@@ -1,11 +1,13 @@
 package com.nestwatch.mobile
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 
 /**
- * The one Android class this app has, and it exists for one line.
+ * The one Android class this app has, and it exists for two things: keeping the screen out
+ * of other apps' reach, and not pressing a notification button twice.
  *
  * ## Why FLAG_SECURE, on the whole activity, always
  *
@@ -38,6 +40,14 @@ import io.flutter.embedding.android.FlutterActivity
  */
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // A saved state means Android is rebuilding this screen, not that somebody opened it.
+        // It does so from the intent that first opened it, which may be a press on Approve
+        // from hours ago. The app would then answer again, and give minutes the parent had
+        // been told did not go through. So a rebuilt screen starts as if from the launcher.
+        // Before super.onCreate, which is where the notification plugin reads the intent.
+        if (savedInstanceState != null) {
+            intent = Intent(intent).setAction(Intent.ACTION_MAIN)
+        }
         super.onCreate(savedInstanceState)
         window.setFlags(
             WindowManager.LayoutParams.FLAG_SECURE,

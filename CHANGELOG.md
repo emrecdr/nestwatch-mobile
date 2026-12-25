@@ -132,6 +132,23 @@ Nothing has been released yet, so everything is still under `[Unreleased]`. See
 
 ### Fixed
 
+- **Approve and Deny on an Android notification did nothing.** The plugin delivers a press to a
+  receiver the app has to declare, and this app did not declare it. The notification went away,
+  that PC was never asked, and nothing said so. It is declared now, and a press that starts the
+  app is carried out once the app is running. If Android rebuilds the app's screen later from
+  that same press, the answer is not sent again.
+- **A PC that is asleep left the app on a spinner with no way out.** A PC that refused the
+  connection was already reported. One that accepted it and never replied, dropped it, or
+  stopped partway through a reply raised an error nothing caught: the start screen stayed on
+  *Reaching…*, the tabs offered no *Try again*, and an answer from the notification was lost
+  without a word. All of them now read as a PC that did not answer. A request the app gives up
+  on is also taken back, so an approval cannot arrive after the parent was told it had failed.
+- **The notifications switch said On when nothing was checking.** It showed whether Android
+  allows notifications, which stays true after a parent turns the check off. It now shows On
+  only when notifications are allowed and the check is scheduled.
+- **A failed answer from the notification claimed that nothing had changed on that PC.** When
+  only the reply is lost, that PC has already acted. The message now says that the answer was
+  not confirmed, and where to check.
 - **The "sign in again" notice could only be taken down by the one thing that could not
   run.** It is raised by the background poll when that PC rejects the session, and it was
   lowered by the background poll and by nothing else — but `pollOnce` reaches `lower()`
@@ -173,6 +190,9 @@ Nothing has been released yet, so everything is still under `[Unreleased]`. See
 
 ### Changed
 
+- **Approve on a notification opens the app, so the phone has to be unlocked first.** It was
+  meant to act from the lock screen, which would have let a child holding a parent's locked
+  phone give themselves time. *Deny* still works without unlocking.
 - **The Requests tab says what approving gives.** From nestwatch 0.14.0 an app's own limit
   warns the child before it closes the app, and that warning ends with the link to the ask
   page. Approving the request it leads to adds the minutes to the whole PC's day, not to
@@ -190,8 +210,8 @@ Nothing has been released yet, so everything is still under `[Unreleased]`. See
   What 23 does change is the build, because it brings in `androidx.core` 1.19, which refuses
   an older Android Gradle plugin, and that plugin needs the newer Gradle.
   <br>On Android 14 and later, a notification that opens the app no longer lends it the right
-  to start screens from the background. *Approve* and *Deny* are not affected: they are
-  broadcasts, handled without opening anything. The scanner update fixes crashes on Android
+  to start screens from the background. Neither *Approve* nor *Deny* relies on that right. The
+  scanner update fixes crashes on Android
   when the camera is started, or stopped right after it was started, and a scan that could
   stall for good while the preview kept running. Neither package's permissions changed.
 - **The renewal threshold comes from `limits.json`**, published there as `renew_warn_days`
