@@ -222,7 +222,7 @@ mutate "events: the wrong permanent failure signs the parent out" \
   '          if (error.failure != NestwatchFailure.sessionExpired) {'
 
 # The note reaches `answerReport` and is dropped there instead. A parent answering from
-# a lock screen gets silence, which is the surface where silence costs most: the
+# a notification gets silence, which is the surface where silence costs most: the
 # notification is already gone, so there is nothing left on screen to carry the caveat.
 mutate "notification: a grant bedtime will swallow reports nothing" \
   lib/src/background/notification_actions.dart \
@@ -552,7 +552,7 @@ mutate "events: the framing space is kept as part of the tag" \
 
 # Answering from the notification. Both invert a decision rather than delete a line: the
 # first makes a failed answer look like a granted one, which is the exact silence that
-# makes a lock-screen button risky; the second turns an ordinary race into a complaint.
+# makes a notification button risky; the second turns an ordinary race into a complaint.
 mutate "notification: a failed answer says nothing" \
   lib/src/background/notification_actions.dart \
   "  ActionOutcome.failed =>" \
@@ -754,9 +754,40 @@ mutate "session: the notice goes back to every fifteen minutes" \
 mutate "notification: a replaced request alerts a second time" \
   lib/src/background/notifications.dart \
   '    onlyAlertOnce: true,
-    // Answer without opening anything.' \
+    // Approve opens the app,' \
   '    onlyAlertOnce: false,
-    // Answer without opening anything.'
+    // Approve opens the app,'
+
+# Opening the app is what makes Android ask for the phone to be unlocked. Without it a
+# child holding a parent's locked phone can give themselves time.
+mutate "notification: Approve works on a locked phone" \
+  lib/src/background/notifications.dart \
+  "        showsUserInterface: true," \
+  "        showsUserInterface: false,"
+
+# The switch showed whether Android allows notifications, which stays true after a parent
+# turns the check off: On, with nothing checking.
+mutate "sheet: On means allowed rather than running" \
+  lib/src/ui/notifications_sheet.dart \
+  "await notificationsEnabled() && await backgroundPollingIsScheduled();" \
+  "await notificationsEnabled() || await backgroundPollingIsScheduled();"
+
+# A PC that is asleep accepts the connection and never replies. Let through as itself,
+# that is an exception no caller catches, and a spinner that never stops.
+mutate "wire: a PC that never replies is not translated" \
+  lib/src/api/nestwatch_api.dart \
+  "    } on TimeoutException {
+      throw await" \
+  "    } on TimeoutException {
+      if (timeout > Duration.zero) rethrow;
+      throw await"
+
+# Left in the socket, an approval reaches a PC that wakes up after the parent was told it
+# had not answered.
+mutate "wire: a request given up on may still arrive" \
+  lib/src/api/nestwatch_api.dart \
+  "        request.abort();" \
+  "        // left in the socket"
 
 # The privacy screen listed three stored items when there were four, and promised "Forget
 # this PC" deleted all of them. That is a false statement about data handling in the

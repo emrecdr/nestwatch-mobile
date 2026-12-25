@@ -157,8 +157,8 @@ varies by more than the margin 45 minutes left. The first version of this entry 
 matters here, because the conclusion to draw is not "it takes 24.3s" but **"the window was
 inside the variance, and that is what decided it."**
 
-The window is 60 minutes now, which holds about 145 mutations at the pessimistic rate. There
-are 110.
+The window is 60 minutes now, which holds about 145 mutations at the pessimistic rate.
+`grep -c '^mutate "' tool/mutate.sh` says how many there are.
 
 **So the next person to add a mutation is spending about 24 seconds of every future push**,
 and
@@ -827,9 +827,8 @@ throwing, but put ... on screen nowhere"*. The uncovered list caught its own fir
 omission unprompted — `poller.dart` was missing from both lists and the guard failed until
 it was classified.
 
-**What is still not drawn.** Three files, and all three need a platform channel rather than
-a client: `notifications_sheet` (a permission authority), `scan_screen` (the camera),
-`background_promise` (WorkManager registration). A comment saying so would be true today and
+**What is still not drawn.** `scan_screen`, which needs the camera, and `background_promise`,
+which is sentences rather than a widget. A comment saying so would be true today and
 silently wrong the day someone adds a screen, so the test reads `lib/src/ui/` and fails on
 any file in neither list — and on any listed name that no longer exists.
 
@@ -840,9 +839,14 @@ any file in neither list — and on any listed name that no longer exists.
 loopback and pumping the screen against it. **"Needs a live client" was never the barrier it
 read as.** What they needed was a rig, and one test file had already built it.
 
-**What the last three would take, assessed rather than left as the word "platform".** Two
-routes, both real, neither free — measured against `notifications_sheet`, the largest of
-them:
+**`notifications_sheet` is drawn since 2026-12-25, by the first of the two routes below**, and
+drawing it is what held its fix: the switch showed whether Android *allows* notifications, so
+it read On after a parent had turned the check off. `notifications_sheet_test.dart` stands in
+for `workmanager` through its published platform interface, which leaves only the other two
+plugins' channel names exposed to the cost described there.
+
+**What the platform screens would take, as assessed before that.** Two routes, both real,
+neither free — measured against `notifications_sheet`, the largest of them:
 
 - **Mock the method channels.** `TestDefaultBinaryMessengerBinding` answers them, and this
   one sheet reaches three plugins: `flutter_local_notifications` (`notificationsEnabled`

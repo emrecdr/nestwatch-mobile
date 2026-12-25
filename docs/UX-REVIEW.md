@@ -37,6 +37,13 @@ A third was a gap rather than a defect: `pollOnce` announces only ids missing fr
 set, so a request whose answer failed would never be offered again. A failure now forgets
 the id, and the next poll asks once more.
 
+**Corrected 2026-12-25: on Android the buttons had never worked, and Approve no longer acts
+on a locked phone.** The plugin delivers a press to a receiver the app has to declare. This
+one did not, so both buttons took the notification away and did nothing else. It is declared
+now. *Approve* opens the app instead of acting in the background, because that is what makes
+Android ask for the unlock: the "no unlock" argued for below also let a child holding a
+parent's locked phone give themselves time. *Deny* still needs no unlock.
+
 **Measured.** `notifications.dart` sets no `actions:` and registers no tap handler —
 `onDidReceiveNotificationResponse` appears nowhere. So the loop this whole app exists for
 runs: child asks → phone buzzes → parent unlocks → finds the app → finds the right tab →
@@ -147,7 +154,7 @@ sentence.
 ## 6. Approve grants minutes with no way back
 
 **Superseded by §1 rather than fixed as written.** The undo was argued for the in-app
-button; what shipped puts the same grant on a lock screen, where the risk is not a mis-tap
+button; what shipped puts the same grant on a notification, where the risk is not a mis-tap
 but a *silent* one. The effort went into telling the parent when an answer did not land. An
 in-app undo is still worth having and is no longer urgent.
 
