@@ -263,15 +263,17 @@ void main() {
           'captures by data_screens_test.dart instead',
       'time_requests_screen.dart':
           'built by PolledScreen against a live client; drawn against the vendored '
-          'captures by data_screens_test.dart, and driven through an approve by '
-          'later_bedtime_test.dart instead',
+          'captures by data_screens_test.dart, driven through an approve by '
+          'later_bedtime_test.dart, and shown a PC that never replies by '
+          'silent_pc_test.dart instead',
       'polled_screen.dart':
           'abstract, so never constructed directly and invisible to the check below. '
           'Its three subclasses are all pumped — usage and time codes by '
           'data_screens_test.dart, time requests by that and later_bedtime_test.dart — '
           'so its initState, Poller and load switch do run',
       'notifications_sheet.dart':
-          'needs a permission authority backed by a platform channel',
+          'needs Android to answer about permission and the schedule. Pumped with '
+          'both stood in for by notifications_sheet_test.dart instead',
       'scan_screen.dart': 'needs the camera platform channel (mobile_scanner)',
       'background_promise.dart':
           'needs WorkManager registration, which is a platform channel',

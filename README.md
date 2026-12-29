@@ -199,6 +199,10 @@ so a second run inside one period is not reachable from the shell. That branch i
 headlessly by `prove_background.dart` check 3 and by `test/seen_requests_test.dart`, both
 exercising the same `pollOnce`.
 
+Not verified on a device: the notification's own buttons. No phone or emulator has shown that
+*Approve* asks for the unlock, that *Deny* reaches that PC with the app closed, or that a
+rebuilt screen does not answer again.
+
 Verified for the watch-now tier, on the same emulator: the service starts as a genuine
 foreground service (`isForeground=true`, channel `nestwatch.watching`,
 `targetSdkVersion:36`); its own isolate installs the pin and polls at 60 s **while the app
@@ -335,7 +339,7 @@ half of `Decision`, and it is why the return type is not a `bool`: it was one, t
 discarded, and the sentence arrived on every approve and was read by nothing. It now shows
 as a notice that waits to be dismissed — not a snackbar, which would time out on the one
 message in this app that exists to correct a false belief — and as a second notification
-when the answer came from a lock screen, where the app used to say nothing at all on
+when the answer came from the notification, where the app used to say nothing at all on
 success.
 
 **An approval is for the whole PC, never for one app.** The warning for an app's own limit
@@ -437,6 +441,25 @@ WorkManager has a 15-minute floor — anything shorter is silently clamped — n
 no persistent notification and no Play foreground-service declaration. The app's copy says
 exactly that rather than implying immediacy: *"Android will not check more often than every
 15 minutes for an app that is not running, so this is a heads-up rather than an alert."*
+
+### Answering from the notification
+
+**Approve opens the app; Deny does not.** Opening the app is what makes Android ask for the
+phone to be unlocked, so a child holding a parent's locked phone cannot give themselves time.
+Deny gives nothing away and works from the lock screen.
+
+They also travel by different routes, and each has a way of failing without a word:
+
+- *Deny* is delivered to a receiver that **this app** has to declare in its manifest. The
+  plugin ships the class and not the declaration, and Android drops a press it cannot deliver.
+- *Approve* on a phone where the app is closed is what starts the app, so no callback is there
+  to hear it. `answerTapThatOpenedApp()` asks for it once the pin is back in force. `main`
+  starts listening for presses after the pin for the same reason.
+- Android can rebuild the app's screen hours later from the press that first opened it.
+  `MainActivity` drops that press, or an Approve that failed would be sent again.
+
+`test/notification_buttons_test.dart` holds all three. It reads the manifest and the Kotlin
+from source, so it shows they are declared and not that a phone obeys them.
 
 ### The trap: a background isolate is not pinned
 

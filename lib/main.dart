@@ -43,7 +43,6 @@ Future<void> main() async {
   // The task runs in its own isolate, which never executes this function — see
   // `background_session.dart` for why that matters more than it looks.
   await Workmanager().initialize(callbackDispatcher);
-  await initNotifications();
 
   final controller = PairingController(
     overrides: pinnedOverrides,
@@ -59,6 +58,10 @@ Future<void> main() async {
   // unpinned while a previously-paired server is reachable. Keystore reads only.
   await controller.restorePin();
 
+  // After the pin, not before. This starts listening for presses on a notification, and
+  // Android may be holding one already: an answer sent with no pin set is refused.
+  await initNotifications();
+
   runApp(NestwatchApp(controller: controller));
 
   // Whether that stored session is still good is a question for the PC, and asking it
@@ -66,6 +69,10 @@ Future<void> main() async {
   // happens behind a frame the parent can already see rather than in front of a blank
   // one. `_Root` listens to the controller and rebuilds when the answer arrives.
   unawaited(controller.restoreSession());
+
+  // If pressing Approve on a notification is what started the app, answer it. After
+  // restorePin, because this talks to that PC.
+  unawaited(answerTapThatOpenedApp());
 }
 
 class NestwatchApp extends StatelessWidget {

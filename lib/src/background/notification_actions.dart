@@ -1,4 +1,4 @@
-/// Answering a request from the notification, without opening the app.
+/// Answering a request from the notification.
 ///
 /// ## Why this is worth a file
 ///
@@ -9,7 +9,14 @@
 ///
 /// The expensive half was already built. [openBackgroundSession] returns a pinned,
 /// signed-in client inside a background isolate; it is how the fifteen-minute poll works.
-/// This is that, reached from a button on a lock screen.
+/// This is that, reached from a button on the notification.
+///
+/// ## Deny works from the lock screen, and Approve does not
+///
+/// Approve opens the app, which makes Android ask for the phone to be unlocked before
+/// anything is given. A child can pick up a parent's locked phone, and the button that
+/// gives them time should not work for them. Deny gives nothing away, so it is handled in
+/// the background and opens nothing.
 ///
 /// ## The part that needs care
 ///
@@ -19,7 +26,7 @@
 /// fail — and a parent who tapped Approve, watched it disappear, and walked away would
 /// have every reason to believe their child had the minutes.
 ///
-/// **That silent gap is the whole risk of moving this to a lock screen**, so every path
+/// **That silent gap is the whole risk of answering from a notification**, so every path
 /// that does not end in the change being made posts a second notification saying so. It
 /// is the same rule the rest of this codebase keeps arriving at: a thing that stops
 /// working must not look like a thing that worked.
@@ -99,12 +106,13 @@ Future<ActionResult> performAction({
     return const ActionResult.plain(ActionOutcome.failed);
   }
 
-  final session = await open();
-  if (session == null) {
-    return const ActionResult.plain(ActionOutcome.notPaired);
-  }
-
+  BackgroundSession? session;
   try {
+    session = await open();
+    if (session == null) {
+      return const ActionResult.plain(ActionOutcome.notPaired);
+    }
+
     // Both return **false** rather than throwing when the request was already resolved:
     // nestwatch answers 400 under its mutex, and `_resolveTimeRequest` turns that into a
     // value before `_requireOk` ever sees it. Checked in the client rather than assumed —
@@ -112,8 +120,8 @@ Future<ActionResult> performAction({
     // two calls cannot raise, which would have reported every race as a hard failure and
     // told the parent nothing happened when something had.
     //
-    // The race matters more here than in the app: two taps on a lock screen are easier
-    // than two on a button, and the browser or another phone may have answered already.
+    // The race matters more here than in the app: a notification can be hours old, and
+    // the browser or another phone may have answered already.
     final decision = actionId == approveActionId
         ? await session.client.approveTimeRequest(requestId)
         : await session.client.denyTimeRequest(requestId);
@@ -123,8 +131,10 @@ Future<ActionResult> performAction({
     return actionId == approveActionId
         ? ActionResult.granted(curfewNote: decision.curfewNote)
         : const ActionResult.plain(ActionOutcome.denied);
-  } on NestwatchException {
-    // Unreachable, lapsed, refused — anything that means the change was not made.
+  } on Object {
+    // Unreachable, lapsed, refused, or a key store that would not open. Everything rather
+    // than [NestwatchException] alone, because nobody is watching this isolate: whatever
+    // gets past here is an answer lost without a word.
     //
     // Forget that this request was ever announced, so the next poll offers it again.
     // Without this the parent is told once that their answer failed and then never
@@ -136,7 +146,7 @@ Future<ActionResult> performAction({
     await forgetSeen(requestId, seen);
     return const ActionResult.plain(ActionOutcome.failed);
   } finally {
-    session.client.close();
+    session?.client.close();
   }
 }
 
@@ -157,10 +167,7 @@ void onNotificationAction(NotificationResponse response) {
   // That is worse than the problem this feature exists to solve: it manufactures alarm
   // out of the two most ordinary gestures there are. Found by reading the response type
   // rather than by any test, because every test here supplied an actionId.
-  if (response.notificationResponseType !=
-      NotificationResponseType.selectedNotificationAction) {
-    return;
-  }
+  if (!isActionTap(response.notificationResponseType)) return;
   unawaited(
     _handleAndReport(actionId: response.actionId, requestId: response.payload),
   );
@@ -193,7 +200,7 @@ Future<void> _handleAndReport({
 /// Two different things can need saying and only one of them is a failure, which is why
 /// this sits above [actionFailureMessage] rather than inside it. The grant that cannot
 /// beat bedtime **succeeded** — the minutes really were added — so reporting it under
-/// *"That did not go through"* would trade one false belief for another.
+/// *"not confirmed"* would trade one false belief for another.
 ///
 /// The note is passed through **verbatim**. nestwatch computes it against the clock its
 /// own enforcer uses, and a phone that rewrote it into its own words would be re-deriving
@@ -208,13 +215,16 @@ Future<void> _handleAndReport({
   }
   final complaint = actionFailureMessage(result.outcome);
   if (complaint == null) return null;
-  return (title: 'That did not go through', message: complaint);
+  return (title: 'Your answer was not confirmed', message: complaint);
 }
 
 /// What to tell the parent, or null when the notification vanishing was the truth.
 ///
 /// [ActionOutcome.alreadyResolved] says nothing on purpose: the request *is* resolved,
 /// which is what the parent wanted, and explaining a race they never saw would be noise.
+///
+/// [ActionOutcome.failed] does not say that nothing changed. A reply can be lost after
+/// that PC has already acted, and this phone cannot tell the two apart.
 String? actionFailureMessage(ActionOutcome outcome) => switch (outcome) {
   ActionOutcome.granted || ActionOutcome.denied => null,
   ActionOutcome.alreadyResolved => null,
@@ -222,9 +232,9 @@ String? actionFailureMessage(ActionOutcome outcome) => switch (outcome) {
     'That answer did not go through — this phone is no longer signed in to that PC. '
         'Open Nestwatch to sign in again.',
   ActionOutcome.failed =>
-    'That answer did not go through, so nothing changed on that PC. If you are away '
+    'That PC did not confirm your answer, so it may not have counted. If you are away '
         'from home Nestwatch cannot reach it — open the app while on your home Wi-Fi '
-        'and answer there.',
+        'and check there.',
 };
 
 /// Drop one id from the seen set, so the next poll announces it again.

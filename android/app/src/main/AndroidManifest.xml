@@ -77,6 +77,15 @@
             android:foregroundServiceType="dataSync"
             android:exported="false" />
 
+        <!-- Where Android delivers a press on the notification's Deny button. The plugin
+             ships the class and leaves declaring it to the app. Without this line the
+             press is dropped in silence: the notification goes away and nothing else
+             happens. Approve does not come through here; it opens the activity, so that
+             the phone has to be unlocked before a child is given time. -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
+            android:exported="false" />
+
         <meta-data
             android:name="isMonitoringTool"
             android:value="child_monitoring" />

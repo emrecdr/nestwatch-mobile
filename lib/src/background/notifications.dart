@@ -75,10 +75,26 @@ Future<void> initNotifications() async {
   // 22.x takes `settings:` by name; the old positional form no longer compiles.
   await _plugin.initialize(
     settings: InitializationSettings(android: android, iOS: darwin),
-    // Both isolates: a tap while the app is dead lands in the background one.
+    // Approve opens the app and arrives in the first; Deny lands in the second, in an
+    // isolate of its own. A press that *starts* the app reaches neither — see
+    // [answerTapThatOpenedApp].
     onDidReceiveNotificationResponse: onNotificationAction,
     onDidReceiveBackgroundNotificationResponse: onNotificationAction,
   );
+}
+
+/// Carry out the press that started this app, if one did.
+///
+/// A running app hears about a press through the callback given to [initNotifications].
+/// One that was not running does not: the press is what starts it, and the plugin keeps it
+/// until asked. Approve opens the app, so on a phone where Nestwatch is closed this is the
+/// ordinary route rather than an edge case.
+///
+/// Call it once the stored pin is back in force, and only from `main`.
+Future<void> answerTapThatOpenedApp() async {
+  final launch = await _plugin.getNotificationAppLaunchDetails();
+  final press = launch?.notificationResponse;
+  if (press != null) onNotificationAction(press);
 }
 
 /// The iOS category that carries Approve and Deny. Declared once at initialize time.
@@ -144,11 +160,17 @@ const NotificationDetails timeRequestDetails = NotificationDetails(
     // precisely the case where they have been told. See the register entry on why the
     // two tiers are not made mutually exclusive instead.
     onlyAlertOnce: true,
-    // Answer without opening anything. The work happens in a background isolate that
-    // installs the pin for itself — see notification_actions.dart, including why every
-    // path that does not end in the change being made says so out loud.
+    // Approve opens the app, because that is what makes Android ask for the phone to be
+    // unlocked first. A child holding a parent's locked phone could otherwise give
+    // themselves time. Deny gives nothing away, so it works from the lock screen, in a
+    // background isolate that installs the pin for itself. See notification_actions.dart,
+    // including why every path that does not end in the change being made says so out loud.
     actions: <AndroidNotificationAction>[
-      AndroidNotificationAction(approveActionId, 'Approve'),
+      AndroidNotificationAction(
+        approveActionId,
+        'Approve',
+        showsUserInterface: true,
+      ),
       AndroidNotificationAction(denyActionId, 'Deny'),
     ],
   ),

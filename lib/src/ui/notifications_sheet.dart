@@ -35,7 +35,10 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
   }
 
   Future<void> _refresh() async {
-    final on = await notificationsEnabled();
+    // Both, because On is a promise to be told. Permission alone says nothing is stopping
+    // this phone from telling them, and it outlives the parent turning this switch off.
+    final on =
+        await notificationsEnabled() && await backgroundPollingIsScheduled();
     final watching = await isWatching();
     if (mounted) {
       setState(() {

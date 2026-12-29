@@ -88,3 +88,10 @@ Future<void> enableBackgroundPolling() => Workmanager().registerPeriodicTask(
 
 Future<void> disableBackgroundPolling() =>
     Workmanager().cancelByUniqueName(periodicTaskUniqueName);
+
+/// Whether the periodic poll is scheduled, asked of the scheduler itself.
+///
+/// Not remembered in a setting of our own: the schedule is what does the work, and a
+/// second record of it could disagree.
+Future<bool> backgroundPollingIsScheduled() =>
+    Workmanager().isScheduledByUniqueName(periodicTaskUniqueName);

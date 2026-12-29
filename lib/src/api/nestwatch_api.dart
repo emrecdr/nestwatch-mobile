@@ -5,6 +5,7 @@
 /// second way to make requests would be a second way to make unpinned ones.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -602,7 +603,7 @@ class NestwatchClient {
       // is the stream — which the caller stops — not the single frame. Absent on a server
       // predating the header, which reads as "no disagreement to report".
       final served = response.headers.value('x-shot-tier');
-      final chunks = await response.toList();
+      final chunks = await response.timeout(timeout).toList();
       return Frame(
         bytes: Uint8List.fromList(chunks.expand((c) => c).toList()),
         servedTier: served,
@@ -813,7 +814,15 @@ class NestwatchClient {
       request.write(jsonEncode(jsonBody));
     }
 
-    final response = await request.close().timeout(timeout);
+    final response = await request.close().timeout(
+      timeout,
+      onTimeout: () {
+        // Taken back rather than abandoned. Left in the socket, an approval could reach
+        // a PC that wakes up later — after the parent was told it had not answered.
+        request.abort();
+        throw TimeoutException('No reply', timeout);
+      },
+    );
 
     // Adopt before inspecting the status: a 401 that also clears the cookie has to
     // drop the stored one, or the app retries forever with a dead session.
@@ -831,7 +840,7 @@ class NestwatchClient {
       //
       // The body is read rather than the path inspected, because which paths an
       // integration may reach is that PC's rule and not this app's to mirror.
-      final body = await response.transform(utf8.decoder).join();
+      final body = await _text(response);
       final said = _errorFrom(body);
       if (said.isNotEmpty) {
         throw NestwatchException(
@@ -853,13 +862,26 @@ class NestwatchClient {
     return response;
   }
 
-  /// The two failures that are about the wire rather than about the endpoint.
+  /// The body as text, given up on when that PC falls silent partway through.
+  ///
+  /// The limit is on the pause between two pieces, not on the whole: a long reply over a
+  /// weak signal is working, and one that has stopped is not.
+  Future<String> _text(HttpClientResponse response) =>
+      response.timeout(timeout).transform(utf8.decoder).join();
+
+  /// The failures that are about the wire rather than about the endpoint.
   ///
   /// Takes the whole call rather than wrapping [_open] alone, because reading the body is
   /// as much of the request as sending it: a connection dropped halfway through a
   /// response arrives as a [SocketException] from the *stream*, long after
   /// `HttpClientRequest.close` returned. Wrapping only the send would map the failures
   /// that happen before the first byte and let the ones after it through raw.
+  ///
+  /// `dart:io` has a different exception for each way of not being answered, and a parent
+  /// has one problem. A PC that refuses the connection, one that is asleep and never
+  /// replies, and one that drops the line all read as a PC that did not answer. Every
+  /// caller catches [NestwatchException] and nothing else, so one let through here is a
+  /// spinner that never stops.
   Future<T> _mappingTransportFailures<T>(Future<T> Function() run) async {
     try {
       return await run();
@@ -869,19 +891,27 @@ class NestwatchClient {
         'The certificate did not match.',
       );
     } on SocketException catch (e) {
-      // Ask this phone where it is before blaming that PC. For a LAN-only app the
-      // commonest cause by far is a parent who left the house — which is not a fault,
-      // and should not be reported as one, least of all in the OS's words.
-      final where = whereAmI(
-        serverHost: authority.split(':').first,
-        localAddresses: await localAddresses(),
-      );
-      throw NestwatchException(
-        NestwatchFailure.unreachable,
-        explainUnreachable(where, authority),
-        detail: e.osError?.message ?? e.message,
-      );
+      throw await _didNotAnswer(e.osError?.message ?? e.message);
+    } on TimeoutException {
+      throw await _didNotAnswer('no reply within ${timeout.inSeconds} s');
+    } on HttpException catch (e) {
+      throw await _didNotAnswer(e.message);
     }
+  }
+
+  Future<NestwatchException> _didNotAnswer(String detail) async {
+    // Ask this phone where it is before blaming that PC. For a LAN-only app the
+    // commonest cause by far is a parent who left the house — which is not a fault,
+    // and should not be reported as one, least of all in the OS's words.
+    final where = whereAmI(
+      serverHost: authority.split(':').first,
+      localAddresses: await localAddresses(),
+    );
+    return NestwatchException(
+      NestwatchFailure.unreachable,
+      explainUnreachable(where, authority),
+      detail: detail,
+    );
   }
 
   /// One request, read as text. Every endpoint but the screenshot wants this.
@@ -897,7 +927,7 @@ class NestwatchClient {
       jsonBody: jsonBody,
       followRedirects: followRedirects,
     );
-    final body = await response.transform(utf8.decoder).join();
+    final body = await _text(response);
     return (response, body);
   });
 }
